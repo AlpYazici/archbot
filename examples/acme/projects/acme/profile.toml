@@ -1,0 +1,69 @@
+# Example project profile (Acme). Organization-specific data only; the
+# archbot package itself knows nothing of it: approval words reviewers type,
+# the PR template, labels and custom fields as they exist in the tracker.
+# What the installation shares (timezone, Slack recording and mask, the
+# refresh schedule, global limits, accounts) is in examples/acme/instance/.
+name = "acme"
+# The agent answers reviewers in this language; code, comments and summaries
+# stay English per the guidance.
+language = "English"
+
+[tracker]
+# The Jira project the poller watches.
+project_keys = ["ACME"]
+transitions = { start = "Start", review = "Review", stop = "Stop" }
+approval_words = ["go", "approve", "approved", "proceed", "continue", "implement", "lgtm"]
+approval_prefixes = ["start"]
+hotfix_issue_types = ["Hotfix"]
+chore_labels = ["chore"]
+security_labels = ["security"]
+high_review_priorities = ["Highest"]
+# Approval gate SLA (working days): reminder, then release.
+gate_remind_days = 2
+gate_expire_days = 5
+
+[tracker.fields]
+# Fake ids: look up your own (Jira: Settings > Issues > Custom fields).
+business_analysis = "customfield_10100"
+technical_analysis = "customfield_10101"
+
+[privacy]
+# Masked in every issue / comment text before an agent reads it
+# (built-ins: secret, email, phone, iban; `patterns` adds named regexes).
+# Off here: the example's issue texts carry no data that must not reach the
+# agent. Built-ins stay available.
+mask = []
+
+# The agent roles live in harness/agents.toml (the harness, versioned in the
+# database).
+
+[knowledge]
+# Confluence spaces copied read-only into the knowledge folder every night
+# (incremental by page version). ENG = analyses, DOCS = architecture and
+# runbooks. Personal spaces never.
+confluence_spaces = ["ENG", "DOCS"]
+
+[slack]
+# The project's alert channel id (C...); empty = no alerts. Recording, the
+# Slack mask and the digest channel are the instance's.
+channel = ""
+alerts = ["job_failed", "gate_closed", "decision", "security_high", "ci_red", "smoke_failed",
+          "insight_high", "account_limit", "poll_down", "disk_low"]
+mirror_comments = true
+
+[pr]
+template = "pr-template.md"
+migration_banner = "**CONTAINS A MIGRATION**"
+none = "None"
+parent_label = "Parent"
+business_analysis_label = "Business analysis"
+technical_analysis_label = "Technical analysis"
+extras_heading = "## Additional notes"
+
+# [messages]: the visible text of the bot's plan comment, approval gate and
+# completion comment, for a project that writes them in its own language.
+# Every key is optional and defaults to English (keys and {placeholders}:
+# docs/CONFIG.md), e.g.
+# [messages]
+# plan = "Plan"
+# approval_hint = "Waiting for your approval: reply `{word}` (or 👍) to have me implement it, or comment what to change."

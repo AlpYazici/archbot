@@ -1,0 +1,63 @@
+# Build the three images, run the test suite and the factory simulation
+# inside the service image, and lint.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-test:
+    name: build-test
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      IMAGE: archbot:ci
+      SANDBOX_IMAGE: archbot-sandbox:ci
+      EGRESS_IMAGE: archbot-egress:ci
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build
+        run: |
+          docker build --label "org.opencontainers.image.revision=$GITHUB_SHA" -t "$IMAGE" .
+          docker build -f deploy/Dockerfile.sandbox -t "$SANDBOX_IMAGE" .
+          docker build -t "$EGRESS_IMAGE" deploy/egress
+
+      - name: Test (inside the service image)
+        # Tests are not in the image (.dockerignore): the checkout is mounted
+        # read-only and copied. The test tools (the dev extra, pinned by
+        # uv.lock) are installed only for this run. ARCHBOT_GUARD_DENY comes
+        # from a repository secret (empty on forks: that part is skipped).
+        timeout-minutes: 20
+        env:
+          ARCHBOT_GUARD_DENY: ${{ secrets.ARCHBOT_GUARD_DENY }}
+        run: >
+          docker run --rm -u 0 -e ARCHBOT_GUARD_DENY -v "$GITHUB_WORKSPACE:/src:ro" "$IMAGE"
+          sh -c "cp -r /src /tmp/src && cd /tmp/src
+          && uv export --frozen --extra dev --no-emit-project -q -o /tmp/dev.txt
+          && uv pip install -q --python /opt/venv/bin/python --require-hashes -r /tmp/dev.txt
+          && git config --global user.email ci@archbot && git config --global user.name ci
+          && python -m pytest tests -q -p no:cacheprovider -o faulthandler_timeout=60"
+
+      - name: Factory simulation
+        timeout-minutes: 10
+        run: docker run --rm "$IMAGE" python -m archbot.cli simulate --factory
+
+  lint:
+    name: lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - name: Ruff
+        run: uvx ruff@0.16.8 check archbot tests

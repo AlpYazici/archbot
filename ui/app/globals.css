@@ -1,0 +1,104 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Design tokens — the only place colors are defined. Light only: white
+   surfaces on a barely-off-white page, hairline borders, one restrained
+   indigo accent (live / active / primary action) and muted status tones.
+   Values are RGB channels so Tailwind opacity modifiers work
+   (`bg-accent/10`); in raw CSS use rgb(var(--token)). */
+:root {
+  color-scheme: light;
+  --bg: 250 250 251; /* #fafafb page */
+  --surface: 255 255 255; /* #ffffff cards, rail, sheets */
+  --surface-2: 245 245 247; /* #f5f5f7 hover, wells */
+  --border: 232 232 236; /* #e8e8ec */
+  --border-strong: 212 212 218; /* #d4d4da */
+  --text: 24 24 27; /* #18181b */
+  --muted: 99 99 108; /* #63636c */
+  --subtle: 140 140 150; /* #8c8c96 */
+  --accent: 67 83 214; /* #4353d6 */
+  --accent-fill: 67 83 214;
+  --accent-fg: 255 255 255;
+  --accent-soft: 238 240 253;
+  --success: 24 122 76; /* #187a4c */
+  --success-soft: 232 245 237;
+  --warning: 156 98 0; /* #9c6200 */
+  --warning-soft: 252 244 224;
+  --danger: 192 48 44; /* #c0302c */
+  --danger-soft: 252 235 233;
+  --info: 70 98 150; /* #466296 */
+  --info-soft: 236 241 249;
+
+  /* Chart series: categorical slots 1-4. */
+  --series-1: 67 83 214;
+  --series-2: 226 130 52;
+  --series-3: 28 160 120;
+  --series-4: 156 106 222; /* #9c6ade */
+}
+
+html,
+body {
+  background-color: rgb(var(--bg));
+  color: rgb(var(--text));
+  font-size: 13px;
+  font-feature-settings: 'tnum' 1, 'ss01' 1;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+* {
+  border-color: rgb(var(--border));
+}
+
+::selection {
+  background: rgb(var(--accent-fill) / 0.2);
+}
+
+/* Thin scrollbars that stay out of the way. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(var(--border-strong)) transparent;
+}
+
+@layer components {
+  .input {
+    @apply w-full rounded-md border border-border-strong bg-surface px-2.5 py-1.5 text-[12.5px] text-text outline-none transition-colors placeholder:text-subtle focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/20 disabled:opacity-50;
+  }
+  .select {
+    @apply cursor-pointer rounded-md border border-border-strong bg-surface px-2 py-1 text-[12px] text-text outline-none transition-colors hover:border-subtle focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/20 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  /* Small muted caption: sub-labels, field names. */
+  .label {
+    @apply text-[11.5px] font-medium text-muted;
+  }
+  /* Data-table cells (hairline rows, hover, no zebra). */
+  .th {
+    @apply sticky top-0 z-[1] h-9 whitespace-nowrap border-b border-border bg-surface px-3 text-left align-middle text-[11.5px] font-medium text-muted first:pl-4 last:pr-4;
+  }
+  .td {
+    @apply border-b border-border/70 px-3 py-2.5 align-top first:pl-4 last:pr-4;
+  }
+  .num {
+    @apply text-right tabular-nums;
+  }
+}
+
+/* Live pulse — the only motion in the UI, used on running items. */
+@keyframes live-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+.live-pulse {
+  animation: live-pulse 1.4s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .live-pulse {
+    animation: none;
+  }
+}

@@ -1,0 +1,14 @@
+# Domains the sandbox containers may reach (one regex per line, tinyproxy
+# filter syntax, matched against the host name). Everything else is refused.
+^api\.anthropic\.com$
+^statsig\.anthropic\.com$
+^registry\.npmjs\.org$
+^registry\.yarnpkg\.com$
+^pypi\.org$
+^files\.pythonhosted\.org$
+^github\.com$
+^objects\.githubusercontent\.com$
+^release-assets\.githubusercontent\.com$
+# The openai runtime (ARCHBOT_AGENT_RUNTIME=openai): allow the host of
+# ARCHBOT_OPENAI_BASE_URL, e.g. for the default https://api.openai.com/v1:
+#^api\.openai\.com$

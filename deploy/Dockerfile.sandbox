@@ -1,0 +1,98 @@
+# Sandbox image: runs ONLY the agent (`claude`, or `archbot-agent` on the
+# openai runtime) and the verify commands inside a container.
+#
+# git stays on the host — this container never sees .git, gh, or the host FS;
+# it only gets the task worktree mounted at /workspace. So the agent cannot commit,
+# push, or touch anything outside the mounted worktree. Its only network is the
+# egress proxy's allow-list (the internal `archbot-sandbox` network).
+#
+# Auth: the chosen pool account's credential (CLAUDE_CODE_OAUTH_TOKEN or
+# ANTHROPIC_API_KEY; on the openai runtime OPENAI_API_KEY) is passed by name
+# at `docker run` time (accounts.py).
+#
+# Built by CI (.github/workflows/ci.yml); by hand:
+#   docker build -f deploy/Dockerfile.sandbox -t archbot-sandbox:latest .
+#
+# Add each target repo's build/test toolchain below so the agent can run its tests.
+
+# REGISTRY: a mirror prefix for the base images, e.g.
+#   docker build --build-arg REGISTRY=registry.example.com/mirror/ ...
+# Empty = pull from the public registries.
+# UV_IMAGE: the uv image, pinned (the mirror path differs from ghcr.io:
+#   --build-arg UV_IMAGE=registry.example.com/mirror/astral-sh/uv:0.13.0).
+ARG REGISTRY=
+ARG UV_IMAGE=ghcr.io/astral-sh/uv:0.13.0
+FROM ${UV_IMAGE} AS uv
+FROM ${REGISTRY}debian:12-slim
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        git curl ca-certificates bash ripgrep \
+    && rm -rf /var/lib/apt/lists/*
+
+# Node 20 (LTS; match it to your target repos' CI)
+RUN curl -fsSL https://deb.nodesource.com/setup_20.x | bash - \
+    && apt-get install -y --no-install-recommends nodejs \
+    && rm -rf /var/lib/apt/lists/*
+
+# Python 3 (Debian 12 = 3.11, PEP 668: bare `pip install` is blocked);
+# poppler-utils (pdftoppm / pdftotext) for repos whose tests process PDFs.
+RUN apt-get update && apt-get install -y --no-install-recommends python3 python3-pip python3-venv \
+        poppler-utils \
+    && rm -rf /var/lib/apt/lists/*
+
+# uv — package manager + managed CPython (repos pinning >=3.12 get their
+# interpreter via `uv venv -p 3.12`; downloads land in UV_PYTHON_INSTALL_DIR,
+# under /sandbox-cache: the job's own cache, or the shared one for the
+# baseline verify — see container.container_run_argv).
+COPY --from=uv /uv /uvx /usr/local/bin/
+
+# Claude Code native installer, pinned to one version (no Node required for
+# claude itself). A --rm container has nowhere to persist a background
+# auto-update, so an unpinned install drifts to whatever is current on every
+# job; the version here is pinned instead, and DISABLE_AUTOUPDATER=1 (set at
+# `docker run` time, see container.container_run_argv) stops it from even
+# trying. Bump deliberately, not implicitly.
+RUN curl -fsSL https://claude.ai/install.sh | bash -s 2.1.287 \
+    && ln -sf /root/.local/bin/claude /usr/local/bin/claude \
+    && /usr/local/bin/claude --version \
+    && /usr/local/bin/claude doctor \
+    && chmod 755 /root && chmod -R a+rX /root/.local
+
+# Headless Chromium for the screenshotter (ScreenshotsPart._screenshots): Debian's
+# chromium (bookworm-security tracks the stable release, so it is not
+# pinned), driven by playwright-core pinned here and pointed at
+# /usr/bin/chromium (executablePath; Playwright's own browser download never
+# runs). Fonts: DejaVu (Latin incl. Turkish, Greek, Cyrillic) and Noto core
+# (~42 MB installed: most other scripts). `archbot-shot` (deploy/archbot-shot)
+# is the agent's one tool; its header lists the flags Chromium needs under
+# the read-only root, the tmpfs HOME and the dropped capabilities. The build
+# ends with one screenshot, so a playwright-core / chromium mismatch fails here.
+COPY deploy/archbot-shot /usr/local/bin/archbot-shot
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        chromium fonts-dejavu-core fonts-noto-core \
+    && rm -rf /var/lib/apt/lists/* \
+    && PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm install -g --no-fund --no-audit playwright-core@1.64.1 \
+    && npm cache clean --force \
+    && chmod 755 /usr/local/bin/archbot-shot \
+    && printf '<p style="font:16px sans-serif">archbot-shot ok</p>' > /tmp/shot.html \
+    && archbot-shot /tmp/shot.html /tmp/shot.png 320x120 \
+    && test -s /tmp/shot.png && rm -rf /tmp/shot.html /tmp/shot.png /tmp/playwright*
+
+# The Assistant's MCP server process (archbot/tools_relay.py, standard
+# library only): relays the CLI's stdio to the run's tools socket, which only
+# the Assistant's run mounts (/run/archbot-tools).
+COPY archbot/tools_relay.py /usr/local/bin/archbot-tools
+RUN chmod 755 /usr/local/bin/archbot-tools
+
+# The openai runtime's executable (archbot/agent_cli.py, standard library
+# only, python3 3.11 and ripgrep above): runs instead of claude when
+# ARCHBOT_AGENT_RUNTIME=openai (runtimes.py).
+COPY archbot/agent_cli.py /usr/local/bin/archbot-agent
+RUN chmod 755 /usr/local/bin/archbot-agent && archbot-agent --version
+
+# --- add more target-repo toolchains here (go, rust, pnpm, etc.) ---
+
+WORKDIR /workspace
+
+# The bot invokes `docker run ... <image> claude -p ...`, so no CMD is needed.
+CMD ["claude", "--version"]

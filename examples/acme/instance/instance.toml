@@ -1,0 +1,61 @@
+# Example installation: what every project shares (the reserved file set
+# `instance`; ARCHBOT_INSTANCE_DIR seeds the database from here once, the
+# database is the source of truth after that). Neutral values.
+
+# The product's display name: the dashboard, the review / digest / insight /
+# worklog texts.
+name = "Acme Factory"
+# Daily / weekly work caps, account resets and Slack notes count in this calendar.
+timezone = "UTC"
+
+[origins]
+# Branch prefixes / PR authors of other AI tools (metrics split agent / human /
+# tool). The bot's own branch prefix is always "agent".
+tool_branch_prefixes = ["cursor/"]
+tool_authors = ["cursor[bot]"]
+
+[slack]
+# Secrets SLACK_BOT_TOKEN / SLACK_APP_TOKEN come from the environment; Socket Mode, no
+# inbound route. With both set the bot joins and records every public channel
+# except `ignore_channels` (names or ids). A project's alerts go to its own
+# `[slack] channel` (projects/acme/profile.toml).
+ignore_channels = []
+# Days of history backfilled the first time the bot is in a channel (0 = none),
+# and whether the text of shared files (text, docx, PDF) is read.
+backfill_days = 30
+files = true
+# The daily digest's channel id (C...); empty = no digest.
+digest_channel = ""
+# Masked in every Slack text before a model or a rendered file sees it
+# (answers, nightly notes, the Assistant's folder). Built-ins secret, email,
+# phone, iban; `patterns` adds named regexes. The recorded messages stay raw
+# in the database.
+mask = ["secret", "email", "phone"]
+
+[schedule]
+# The nightly routine (HH:MM UTC; the scheduler's --at overrides it), and a
+# re-copy of the Confluence spaces (no repo maps) every 4 hours in between.
+nightly_at = "00:15"
+refresh_hours = 4
+
+[limits]
+# Work caps across every project (0 = off); over a cap new work waits in the
+# queue. Runtime overrides from the dashboard (PUT /api/limits) win over
+# these values until cleared. Per-repository caps: a project's policy.toml.
+max_pending_agent_prs = 5    # open agent PRs + jobs on their way to one
+max_agent_prs_per_day = 5
+max_agent_prs_per_week = 20
+max_reviews_per_day = 20     # mandatory reviews of human / tool PRs
+max_reviews_per_week = 80
+max_tokens_per_day = 0
+max_auto_issues_per_day = 5
+
+[accounts]
+# Claude accounts switch automatically (accounts.py): a run that hits an
+# account's usage limit moves to the next account at once. These thresholds
+# switch BEFORE a limit, per account, on the subscription utilization the CLI
+# reports (fractions 0..1, 0 = off): the account is skipped until that window
+# resets.
+switch_at_5h = 0.90
+switch_at_7d = 0.90
+cooldown_minutes = 60      # rest after a limit when the CLI gives no reset time

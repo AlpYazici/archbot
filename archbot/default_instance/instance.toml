@@ -1,0 +1,76 @@
+# The installation's own settings: what every project shares (the reserved
+# file set `instance`, versioned in the database like a project). Copy this
+# directory to start your own and point ARCHBOT_INSTANCE_DIR at it; the
+# database is seeded from it once.
+
+# The product's display name: the dashboard, the review / digest / insight /
+# worklog texts.
+name = "archbot"
+# IANA timezone of the calendar the daily / weekly work caps, the account
+# resets and the Slack notes count in.
+timezone = "UTC"
+
+[origins]
+# Branch prefixes / PR authors of other AI tools (metrics split agent / human /
+# tool). The bot's own branch prefix is always "agent".
+tool_branch_prefixes = ["cursor/"]
+tool_authors = ["cursor[bot]"]
+
+[slack]
+# With SLACK_BOT_TOKEN and SLACK_APP_TOKEN set the bot joins and records every
+# public channel except `ignore_channels` (names or ids), answers mentions and
+# DMs and writes the nightly channel notes. A project's alerts go to its own
+# `[slack] channel` (profile.toml).
+ignore_channels = []
+# Days of history read the first time the bot is in a channel (0 = none), and
+# whether the text of shared files (text, docx, PDF) is read.
+backfill_days = 30
+files = true
+# The daily digest's channel id (C…); empty = no digest.
+digest_channel = ""
+# Masked in every Slack text before a model or a rendered file sees it
+# (built-ins: secret, email, phone, iban; `patterns` adds named regexes).
+mask = ["secret", "email", "iban", "phone"]
+
+[schedule]
+# `archbot scheduler`: the nightly routine (HH:MM UTC; `--at` overrides it)
+# and a re-copy of the Confluence spaces every `refresh_hours` in between
+# (0 = nightly only).
+nightly_at = "00:15"
+refresh_hours = 0
+# The routine's agent steps: true = all, false = none, or a list of
+# "draft-rules", "scan", "slack-notes", "insights" (Mondays), "repo-maps".
+agents = true
+
+[limits]
+# Work caps across every project (0 = off); over a cap, the pause switch or
+# the daily token ceiling new work waits in the queue. Days / ISO weeks count
+# in the timezone above. A project's per-repository caps are in its
+# policy.toml; the dashboard's overrides win over both.
+max_pending_agent_prs = 5    # open agent PRs + jobs on their way to one
+max_agent_prs_per_day = 0
+max_agent_prs_per_week = 0
+max_reviews_per_day = 0      # mandatory reviews of non-bot PRs
+max_reviews_per_week = 0
+max_tokens_per_day = 0       # input+output+cache-creation tokens
+max_auto_issues_per_day = 5
+
+[accounts]
+# The Claude account pool: switch away from an account before its limit at
+# these subscription utilizations (fractions 0..1, 0 = off), and how long an
+# account that hit its limit rests when the CLI gives no reset time.
+switch_at_5h = 0.0
+switch_at_7d = 0.0
+cooldown_minutes = 60
+
+[replay]
+# The regression replay a learned rule must pass before it is applied
+# (replay.py): the night observer keeps the newest `per_class` replayable
+# failures of each failure class, `max_jobs` in all; applying a rule replays
+# `class_sample` jobs of its class and `other_sample` others against the
+# candidate revision, in dry-run. Every replayed job is a full agent run
+# (plan, implement, fix turns, review); replays run only on an apply.
+per_class = 10
+max_jobs = 50
+class_sample = 5
+other_sample = 3

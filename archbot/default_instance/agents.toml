@@ -1,0 +1,11 @@
+# The installation's own agent roles: assistant, slack. Per role: model
+# (haiku / sonnet / opus or a full id), escalate_model, effort, the per-run
+# limits max_turns (omitted = the role's default) and max_tokens (0 = off), and how the
+# knowledge folder reaches it: knowledge = "index" (INDEX.md in the system
+# prompt), "pointer" (one line; the default) or "off". They work in no
+# repository checkout, so they get no rules or skills. A role left out uses
+# the defaults, e.g.
+#
+# [agents.assistant]
+# model = "sonnet"
+# knowledge = "index"

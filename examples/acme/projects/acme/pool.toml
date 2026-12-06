@@ -1,0 +1,48 @@
+# The example's repository pool: what `archbot project import` registers in
+# the database when the key is not there yet (local_path = <pool_dir>/<key>)
+# and `archbot pool-sync` then clones / fetches. A registered repo is never
+# changed from here - the database is the source of truth, edit it on the
+# dashboard.
+#
+# `verify`: commands the orchestrator runs in the sandbox image after the
+# agent finishes. Every command runs in a FRESH container (chain steps with
+# &&), installs go to /tmp, never into the checkout (`git add -A` would ship
+# them in the PR).
+
+[[repo]]
+key = "storefront"
+related = ["gateway", "mailer", "label-printer", "courier-app"]
+remote = "https://github.com/acme-org/storefront.git"
+base_branch = "develop"
+verify = ["cd frontend && npm ci --no-audit --no-fund && npx tsc --noEmit"]
+
+[[repo]]
+key = "gateway"
+related = ["storefront", "mailer"]
+remote = "https://github.com/acme-org/gateway.git"
+base_branch = "main"
+
+[[repo]]
+key = "mailer"
+related = ["storefront"]
+remote = "https://github.com/acme-org/mailer.git"
+base_branch = "main"
+verify = ["uv venv /tmp/v -p 3.12 -q && uv pip install --python /tmp/v/bin/python -q -r pyproject.toml --extra dev && PYTHONPATH=. /tmp/v/bin/python -m pytest -q -p no:cacheprovider"]
+
+[[repo]]
+key = "label-printer"
+related = ["storefront"]
+remote = "https://github.com/acme-org/label-printer.git"
+base_branch = "main"
+verify = ["UV_PROJECT_ENVIRONMENT=/tmp/v uv sync --frozen -q && /tmp/v/bin/python -m pytest -q -p no:cacheprovider"]
+
+[[repo]]
+key = "courier-app"
+related = ["storefront"]
+remote = "https://github.com/acme-org/courier-app.git"
+base_branch = "main"
+
+[[repo]]
+key = "docs-site"
+remote = "https://github.com/acme-org/docs-site.git"
+base_branch = "master"

@@ -1,0 +1,14 @@
+# Agent roles: planner, technical_analyst, tester, implementer, reviewer,
+# screenshotter, scanner, deep_analyst, insight, mapper (the installation's
+# own roles, assistant and slack, are in the instance's agents.toml). Per
+# role: model (haiku / sonnet / opus or a full id; on the openai agent
+# runtime a model name of that provider), escalate_model (used
+# once when the role escalates), effort, the per-run limits max_turns (omitted = the role's default, see
+# docs/CONFIG.md "Agent roles") and max_tokens (a run past it stops as stuck;
+# 0 = off), and the harness it sees (skills / rules by name under skills/ and
+# rules/; omitted = all, [] = none). A role left out uses the defaults, e.g.
+#
+# [agents.implementer]
+# model = "sonnet"
+# escalate_model = "opus"
+# rules = ["pull-requests"]

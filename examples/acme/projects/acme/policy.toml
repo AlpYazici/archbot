@@ -1,0 +1,87 @@
+# Example factory policy. Risk classes: high = migrations, auth, permission
+# catalog, middleware, CI and harness files, cron scripts, payment code,
+# the public API contract; low = documents, tests, fixtures;
+# everything else medium.
+
+[risk]
+high = [
+  "**/migrations/**",
+  "**/migrations-archive/**",
+  "**/authentication/**",
+  "**/auth/**",
+  "**/permission*/**",
+  "**/permission*",
+  "**/middlewares/**",
+  "**/middleware/**",
+  ".github/workflows/**",
+  ".claude/**",
+  "CLAUDE.md",
+  "**/*cron*",
+  "**/scripts/db/**",
+  "**/payments/**",
+  "public-api/**",
+  "**/Dockerfile*",
+  "**/docker-compose*.yml",
+]
+low = [
+  "docs/**",
+  "**/*.md",
+  "**/test/**",
+  "**/tests/**",
+  "**/__tests__/**",
+  "**/*.test.*",
+  "**/*.spec.*",
+  "**/fixtures/**",
+  "**/swagger/**",
+]
+require_approval = ["high"]
+
+[limits]
+max_diff_lines = 400
+max_files = 15
+max_tokens_per_job = 0       # set after the first weeks of measurement
+# The global work caps are the instance's (examples/acme/instance/instance.toml).
+# Per-repository caps (the PR / review cap keys; a missing key adds no repo
+# cap), e.g.
+# [limits.repo.storefront]
+# max_agent_prs_per_day = 2
+
+[implementer]
+forbidden_paths = [".github/workflows/**", ".claude/**"]
+
+[flow]
+# Gate 0: no work starts without a business analysis (written by people) that
+# has acceptance criteria and no open question.
+require_business_analysis = true
+# The technical analysis: an existing page is used; when missing the
+# technical analyst writes it before planning (no human gate). agent | human | off
+technical_analysis = "agent"
+technical_analysis_template = "auto"
+max_extra_repos = 3
+# The separate test writer: a fresh session writes the tests for the
+# acceptance criteria before the implementer (repos with verify commands);
+# part of its new test files is held back from the implementer and run only
+# by the orchestrator. high = plans whose predicted risk class is high,
+# all = every job, off = never. One extra agent run per such job.
+test_writer = "high"
+# The plan critic: before a human sees a plan, a fresh read-only session
+# checks it against the task and the code; its gaps go back to the planner
+# once and are listed under the plan. high = plans that name a high-risk
+# path, all = every plan, off = never. Never a gate.
+plan_critic = "high"
+
+[insights]
+# Nightly technical scan of open issues (the scanner role, a cheap model):
+# contradictions, duplicates, cross-repository inconsistencies, risks.
+scan = true
+scan_jql = ""          # empty = open issues of [tracker] project_keys
+scan_limit = 300
+# Deep analysis of a suggestion (deep_analyst, high effort): on request from
+# the inbox; `auto_deep_dive_severity` = "high" would also dive unasked.
+deep_analysis = true
+deep_analysis_per_day = 3
+auto_deep_dive_severity = ""
+# Weekly hypotheses from metrics / observer / PR history.
+weekly_insights = true
+accept_project = "ACME"
+accept_issue_type = "Task"

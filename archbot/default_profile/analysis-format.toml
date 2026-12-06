@@ -1,0 +1,49 @@
+# Analysis page format: the Confluence space, page title suffixes ("<KEY> ·
+# <suffix>"), required section headings and table headers of the business and
+# technical analysis pages. Column lists are ordered by role (see
+# archbot/analysis_format.py); each column is found by its header name on the page.
+space_key = "ANALYSIS"
+business_title_suffix = "Business analysis"
+technical_title_suffix = "Technical analysis"
+
+[business]
+required_headings_full = [
+  "Problem and context", "Goal and success measure", "Scope and out of scope", "Roles",
+  "Main scenario", "Exception scenarios", "Acceptance criteria", "Open questions",
+  "Sources", "Approval checklist",
+]
+required_headings_short = [
+  "Problem", "Scope", "Main scenario", "Acceptance criteria", "Open questions",
+  "Sources", "Approval checklist",
+]
+criteria_heading = "Acceptance criteria"
+# id, scenario, given, when, then, evidence
+criteria_columns = ["ID", "Scenario", "Given", "When", "Then", "Evidence"]
+criteria_id_pattern = 'AC-\d+'
+evidence_types = ["unit", "integration", "e2e", "manual"]
+open_questions_heading = "Open questions"
+# question, owner, status
+open_questions_columns = ["Question / decision", "Owner (role)", "Status"]
+open_status_value = "Open"
+decided_status_value = "Decided"
+# The single row's first cell when there are no questions.
+none_row_value = "None"
+
+[technical]
+required_headings_full = [
+  "Current state", "Proposed solution", "Affected repositories and changes needing approval",
+  "Data model and migration", "API and integration", "Failure handling and rollback",
+  "Non-functional requirements", "Tests and verification", "Sub-tasks and PR plan",
+  "Documentation impact", "Sources", "Approval checklist",
+]
+required_headings_short = [
+  "Root cause / current state", "Solution", "Changes needing approval", "Rollback",
+  "Tests and verification", "Approval checklist",
+]
+test_map_heading = "Tests and verification"
+# criterion id, test, kind, verification
+test_map_columns = ["Criterion", "Automated test", "Kind", "Verification on test environment"]
+subtasks_heading = "Sub-tasks and PR plan"
+# title, criterion ids (comma/space separated), hours, PR slice
+subtasks_columns = ["Sub-task", "Criteria", "Estimate (hours)", "PR slice"]
+subtask_max_hours = 8

@@ -1,0 +1,46 @@
+# Example analysis page format. Headings and table headers are verbatim data:
+# people or tools write them, the orchestrator parses them back.
+# Column lists are ordered by role (see archbot/analysis_format.py); each column is
+# found by its header name on the page.
+space_key = "ENG"
+# Root page of the analyses: new work pages go under it (fake id).
+root_page_id = "10001"
+business_title_suffix = "Business analysis"
+technical_title_suffix = "Technical analysis"
+
+[business]
+required_headings_full = [
+  "Problem and context", "Goal and success measure", "Scope and out of scope", "Roles",
+  "Main scenario", "Exception scenarios", "Acceptance criteria", "Open questions and decisions",
+  "Sources", "Approval checklist",
+]
+required_headings_short = [
+  "Problem", "Scope", "Main scenario", "Acceptance criteria", "Open questions and decisions",
+  "Sources", "Approval checklist",
+]
+criteria_heading = "Acceptance criteria"
+criteria_columns = ["No", "Scenario", "Precondition (Given)", "Action (When)", "Result (Then)", "Evidence"]
+criteria_id_pattern = 'AC-\d+'
+evidence_types = ["unit", "integration", "e2e", "manual"]
+open_questions_heading = "Open questions and decisions"
+open_questions_columns = ["Question / decision", "Owner (role)", "Status"]
+open_status_value = "Open"
+decided_status_value = "Decided"
+none_row_value = "None"
+
+[technical]
+required_headings_full = [
+  "Current state", "Proposed solution", "Affected repositories and changes needing approval",
+  "Data model and migration", "API and integration", "Failure modes and rollback",
+  "Non-functional requirements", "Tests and verification", "Sub-tasks and PR plan",
+  "Documentation impact", "Sources", "Approval checklist",
+]
+required_headings_short = [
+  "Root cause / current state", "Solution", "Changes needing approval", "Rollback",
+  "Tests and verification", "Approval checklist",
+]
+test_map_heading = "Tests and verification"
+test_map_columns = ["Acceptance criterion", "Automated test", "Type", "Verified in test environment"]
+subtasks_heading = "Sub-tasks and PR plan"
+subtasks_columns = ["Sub-task", "Acceptance criterion", "Estimate (hours)", "PR slice"]
+subtask_max_hours = 8

@@ -1,0 +1,67 @@
+# Agent roles: model (haiku / sonnet / opus or a full id; on the openai agent
+# runtime a model name of that provider), the model a role
+# may escalate to once, and the harness each one sees (skills / rules by
+# name under skills/ and rules/; omitted = all, [] = none) and how the
+# knowledge folder reaches it: knowledge = "index" (INDEX.md in the system
+# prompt), "pointer" (one line; the default) or "off".
+[agents.planner]
+model = "sonnet"
+knowledge = "index"
+skills = []
+rules = ["migrations", "pull-requests"]
+
+[agents.technical_analyst]
+model = "sonnet"
+knowledge = "index"
+escalate_model = "opus"
+skills = ["technical-analysis"]
+rules = ["migrations", "documentation", "pull-requests"]
+
+# The separate test writer (policy [flow] test_writer): writes the tests for
+# the acceptance criteria before the implementer, in a fresh session.
+[agents.tester]
+model = "sonnet"
+skills = []
+rules = ["secrets-and-personal-data"]
+
+[agents.implementer]
+model = "sonnet"
+escalate_model = "opus"
+skills = []
+rules = ["pull-requests", "migrations", "secrets-and-personal-data", "documentation"]
+
+[agents.reviewer]
+model = "sonnet"
+skills = ["review"]
+
+# Takes the screenshots of a UI change ([pr] screenshots in profile.toml):
+# renders the changed screens with mock data in a scratch copy of the change.
+[agents.screenshotter]
+model = "sonnet"
+effort = "medium"
+skills = []
+rules = ["secrets-and-personal-data"]
+
+[agents.scanner]
+model = "haiku"
+skills = []
+rules = []
+
+[agents.deep_analyst]
+model = "sonnet"
+skills = []
+
+[agents.insight]
+model = "sonnet"
+skills = []
+rules = []
+
+# Writes the one-page repository maps of the knowledge folder (read-only,
+# regenerated only when a repo's default-branch HEAD moves).
+[agents.mapper]
+model = "sonnet"
+effort = "medium"
+skills = []
+rules = []
+
+# The Assistant and the Slack role are the installation's: examples/acme/instance/agents.toml.

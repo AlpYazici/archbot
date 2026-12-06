@@ -1,0 +1,157 @@
+# archbot with Docker Compose. Travels inside the image (/app/deploy/compose/)
+# and lives in this repository. Bring it up with the settings and secrets in
+# the environment (see .env.example): `docker compose up -d`.
+#
+# Three containers (plus `sandbox-image`, which only makes compose pull the
+# sandbox image):
+#   archbot    the service (webhooks, queue, engine, API + dashboard). Host
+#              network, bound to ARCHBOT_BIND (default 127.0.0.1; a private
+#              address to reach the dashboard / CLI from elsewhere - /api
+#              then needs ARCHBOT_API_TOKEN). Starts the agent /
+#              verify sandboxes as SIBLING containers through the Docker
+#              socket, so the data dir is mounted at the SAME path inside and
+#              outside (the sandbox mounts are host paths).
+#   scheduler  the nightly routine (backup, housekeeping, observer, gate sweep,
+#              knowledge, scan, Slack notes, the Assistant's folder, digest,
+#              Monday retro).
+#   egress     allow-list proxy: the only way out of the internal network
+#              `archbot-sandbox` the sandboxes run on.
+#
+# Persistent data: ${ARCHBOT_DATA:-/var/lib/archbot} (the database archbot.db,
+# repo pool, worktrees, package cache, agent session state, backups,
+# reports, the knowledge folder, the Assistant's folder), owned by the
+# service user. Secrets are plain environment variables: export them, use an
+# env file, or wrap the command in a secrets tool, e.g.
+# `sops exec-env secrets.env 'docker compose up -d'`.
+
+x-archbot: &archbot
+  image: ${ARCHBOT_IMAGE:-archbot}:${ARCHBOT_IMAGE_TAG:-latest}
+  restart: unless-stopped
+  network_mode: host
+  user: "${ARCHBOT_UID:-1000}:${ARCHBOT_GID:-1000}"
+  group_add: ["${DOCKER_GID:?DOCKER_GID must be set (getent group docker)}"]
+  volumes:
+    - ${ARCHBOT_DATA:-/var/lib/archbot}:${ARCHBOT_DATA:-/var/lib/archbot}
+    - /var/run/docker.sock:/var/run/docker.sock
+  environment: &env
+    HOME: ${ARCHBOT_DATA:-/var/lib/archbot}/home
+    ARCHBOT_HOST: ${ARCHBOT_BIND:-127.0.0.1}
+    ARCHBOT_PORT: ${ARCHBOT_PORT:-8787}
+    ARCHBOT_DRY_RUN: ${ARCHBOT_DRY_RUN:-true}
+    ARCHBOT_API_OPEN: ${ARCHBOT_API_OPEN:-false}
+    ARCHBOT_BACKUP_COPY: ${ARCHBOT_BACKUP_COPY:-true}
+    ARCHBOT_MAX_CONCURRENT_JOBS: ${ARCHBOT_MAX_CONCURRENT_JOBS:-3}
+    ARCHBOT_DB_PATH: ${ARCHBOT_DATA:-/var/lib/archbot}/archbot.db
+    ARCHBOT_POOL_DIR: ${ARCHBOT_DATA:-/var/lib/archbot}/pool
+    ARCHBOT_REPO_CLONES_ROOT: ${ARCHBOT_DATA:-/var/lib/archbot}/pool
+    ARCHBOT_WORKSPACES_ROOT: ${ARCHBOT_DATA:-/var/lib/archbot}/workspaces
+    ARCHBOT_SANDBOX_CACHE_DIR: ${ARCHBOT_DATA:-/var/lib/archbot}/cache
+    ARCHBOT_AGENT_HOME_ROOT: ${ARCHBOT_DATA:-/var/lib/archbot}/agent-home
+    ARCHBOT_BACKUP_DIR: ${ARCHBOT_DATA:-/var/lib/archbot}/backups
+    ARCHBOT_REPORTS_DIR: ${ARCHBOT_DATA:-/var/lib/archbot}/reports
+    # Rendered knowledge folder; the sandboxes mount it read-only at /knowledge.
+    ARCHBOT_KNOWLEDGE_DIR: ${ARCHBOT_DATA:-/var/lib/archbot}/knowledge
+    # The Assistant's private folder (jobs, conversations, Slack); only its
+    # sandbox mounts it, read-only at /factory. Never inside the knowledge folder.
+    ARCHBOT_ASSISTANT_DIR: ${ARCHBOT_DATA:-/var/lib/archbot}/assistant
+    # Sandboxes: same tag as this image, as the service user, on the
+    # internal network, out only through the allow-list proxy.
+    ARCHBOT_RUN_AGENT_IN_CONTAINER: "true"
+    ARCHBOT_DOCKER_IMAGE: ${ARCHBOT_SANDBOX_IMAGE:-archbot-sandbox}:${ARCHBOT_IMAGE_TAG:-latest}
+    ARCHBOT_SANDBOX_USER: "${ARCHBOT_UID:-1000}:${ARCHBOT_GID:-1000}"
+    ARCHBOT_AGENT_CONTAINER_NETWORK: archbot-sandbox
+    ARCHBOT_SANDBOX_EGRESS_PROXY: http://archbot-egress:3128
+    # Per sandbox container: jobs x this, the review sandbox and the host's
+    # other services on the host must fit in its memory (no swap).
+    ARCHBOT_SANDBOX_MEMORY: ${ARCHBOT_SANDBOX_MEMORY:-3g}
+    # Instance (non-secret).
+    ARCHBOT_JIRA_BASE_URL: ${ARCHBOT_JIRA_BASE_URL:-}
+    # Seeds the installation's file set (instance.toml, guidance, roles) into a
+    # database without one (empty = the packaged default); the Jira projects polled are the profile's project_keys.
+    ARCHBOT_INSTANCE_DIR: ${ARCHBOT_INSTANCE_DIR:-}
+    # Jira / GitHub event polling interval (0 = off).
+    ARCHBOT_POLL_SECONDS: ${ARCHBOT_POLL_SECONDS:-60}
+    ARCHBOT_GITHUB_ORG: ${ARCHBOT_GITHUB_ORG:-}
+    ARCHBOT_GIT_AUTHOR_NAME: ${ARCHBOT_GIT_AUTHOR_NAME:-archbot}
+    ARCHBOT_GIT_AUTHOR_EMAIL: ${ARCHBOT_GIT_AUTHOR_EMAIL:-archbot@users.noreply.github.com}
+    # The agent runtime (runtimes.py): claude, or openai for an
+    # OpenAI-compatible chat-completions API (experimental; allow the host of
+    # its base URL in deploy/egress/allowlist.txt).
+    ARCHBOT_AGENT_RUNTIME: ${ARCHBOT_AGENT_RUNTIME:-claude}
+    # Empty: archbot-agent's default (OpenAI's own API).
+    ARCHBOT_OPENAI_BASE_URL: ${ARCHBOT_OPENAI_BASE_URL:-}
+    ARCHBOT_OPENAI_MODEL: ${ARCHBOT_OPENAI_MODEL:-}
+    # Secrets (environment). Jira + the GitHub App are required, and the
+    # selected runtime's credential (`archbot doctor` reports a missing one);
+    # the webhook secrets stay empty: the poller is the event source (endpoints 503).
+    JIRA_BOT_EMAIL: ${JIRA_BOT_EMAIL:?JIRA_BOT_EMAIL must be set (see .env.example)}
+    JIRA_BOT_API_TOKEN: ${JIRA_BOT_API_TOKEN:?JIRA_BOT_API_TOKEN must be set (see .env.example)}
+    # The claude runtime's accounts a1 / a2 / a3 (accounts.py): a subscription
+    # token, or an Anthropic API key for a label without one.
+    CLAUDE_CODE_OAUTH_TOKEN: ${CLAUDE_CODE_OAUTH_TOKEN:-}
+    CLAUDE_CODE_OAUTH_TOKEN_2: ${CLAUDE_CODE_OAUTH_TOKEN_2:-}
+    CLAUDE_CODE_OAUTH_TOKEN_3: ${CLAUDE_CODE_OAUTH_TOKEN_3:-}
+    ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    ANTHROPIC_API_KEY_2: ${ANTHROPIC_API_KEY_2:-}
+    ANTHROPIC_API_KEY_3: ${ANTHROPIC_API_KEY_3:-}
+    # The openai runtime's accounts a1 / a2 / a3.
+    OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+    OPENAI_API_KEY_2: ${OPENAI_API_KEY_2:-}
+    OPENAI_API_KEY_3: ${OPENAI_API_KEY_3:-}
+    GITHUB_APP_ID: ${GITHUB_APP_ID:?GITHUB_APP_ID must be set (see .env.example)}
+    GITHUB_APP_PRIVATE_KEY: ${GITHUB_APP_PRIVATE_KEY:?GITHUB_APP_PRIVATE_KEY must be set (see .env.example)}
+    # Guards /api, the dashboard and the CLI; without it /api answers 403
+    # on any bind but loopback.
+    ARCHBOT_API_TOKEN: ${ARCHBOT_API_TOKEN:-}
+    JIRA_WEBHOOK_SECRET: ${JIRA_WEBHOOK_SECRET:-}
+    GITHUB_WEBHOOK_SECRET: ${GITHUB_WEBHOOK_SECRET:-}
+    DEPLOY_WEBHOOK_SECRET: ${DEPLOY_WEBHOOK_SECRET:-}
+    # Slack (Socket Mode, outbound only): both tokens + the profile's
+    # [slack] channel turn it on.
+    SLACK_BOT_TOKEN: ${SLACK_BOT_TOKEN:-}
+    SLACK_APP_TOKEN: ${SLACK_APP_TOKEN:-}
+
+services:
+  archbot:
+    <<: *archbot
+    mem_limit: 1g
+    depends_on: [egress]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://${ARCHBOT_BIND:-127.0.0.1}:${ARCHBOT_PORT:-8787}/health', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+
+  scheduler:
+    <<: *archbot
+    mem_limit: 512m
+    # The nightly time is the instance's [schedule] nightly_at; ARCHBOT_NIGHTLY_AT
+    # (HH:MM UTC) overrides it when set.
+    command: ["python", "-m", "archbot.cli", "scheduler", "--at", "${ARCHBOT_NIGHTLY_AT:-}"]
+
+  # Not a running service: listing the sandbox image here makes `up -d` pull
+  # it for every new tag; the service
+  # starts the sandboxes itself. Exits at once.
+  sandbox-image:
+    image: ${ARCHBOT_SANDBOX_IMAGE:-archbot-sandbox}:${ARCHBOT_IMAGE_TAG:-latest}
+    entrypoint: ["true"]
+    restart: "no"
+    network_mode: none
+
+  egress:
+    image: ${ARCHBOT_EGRESS_IMAGE:-archbot-egress}:${ARCHBOT_IMAGE_TAG:-latest}
+    restart: unless-stopped
+    mem_limit: 128m
+    networks:
+      sandbox:
+        aliases: [archbot-egress]
+      outside: {}
+
+networks:
+  # No route out; the sandboxes reach only the proxy.
+  sandbox:
+    name: archbot-sandbox
+    internal: true
+  outside:
+    name: archbot-egress-out

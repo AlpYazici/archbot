@@ -1,0 +1,64 @@
+# Neutral project profile the package ships with. Copy it to start your own:
+# everything organization-specific (tracker workflow names, labels, custom
+# fields, reply language, the agent's guidance, the PR template, skills) is
+# data here, never code. What the whole installation shares (timezone, Slack
+# recording, global limits, accounts) is in the instance's instance.toml.
+name = "default"
+# Language the agent writes user-facing text in (replies, summaries).
+language = "English"
+
+[tracker]
+# The tracker project keys of this project (the poller watches them), e.g.
+# project_keys = ["ENG"]
+project_keys = []
+# Workflow transition names fired on the sub-task.
+transitions = { start = "Start", review = "Review" }
+# A short comment containing one of these words approves an awaiting plan;
+# prefixes match with any suffix ("start" -> "starting").
+approval_words = ["go", "approve", "approved", "proceed", "continue", "implement"]
+approval_prefixes = ["start"]
+# A short comment with an approval word is plan feedback instead when it
+# asks something ("?") or holds one of these words, e.g. ["but", "not"].
+approval_vetoes = []
+# Tiers: the PARENT's issue type -> hotfix (no gate, high effort);
+# a label on the sub-task -> chore (no gate, low effort, no self-review).
+hotfix_issue_types = ["Hotfix"]
+chore_labels = ["chore"]
+# Raise the self-review effort for these.
+security_labels = ["security"]
+high_review_priorities = ["Highest"]
+# Approval gate SLA (working days): reminder, then release.
+gate_remind_days = 2
+gate_expire_days = 5
+
+[tracker.fields]
+# URL custom fields read off the PARENT issue, e.g.
+# business_analysis = "<custom field id>"
+# technical_analysis = "<custom field id>"
+
+[privacy]
+# Masked in every issue / comment text before an agent reads it
+# (built-ins: secret, email, phone, iban; `patterns` adds named regexes).
+mask = ["secret", "email", "phone", "iban"]
+
+[knowledge]
+# Confluence space keys copied read-only into the knowledge folder (empty =
+# no Confluence copy; personal spaces are never synced).
+confluence_spaces = []
+
+[pr]
+template = "pr-template.md"
+migration_banner = "**CONTAINS A MIGRATION**"
+none = "None"
+parent_label = "Parent"
+business_analysis_label = "Business analysis"
+technical_analysis_label = "Technical analysis"
+extras_heading = "## Additional notes"
+
+# [messages]: the visible text of the bot's plan comment, approval gate and
+# completion comment, for a project that writes them in its own language.
+# Every key is optional and defaults to English (keys and {placeholders}:
+# docs/CONFIG.md), e.g.
+# [messages]
+# plan = "Plan"
+# approval_hint = "Waiting for your approval: reply `{word}` (or 👍) to have me implement it, or comment what to change."

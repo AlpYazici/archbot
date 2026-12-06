@@ -1,0 +1,50 @@
+# Slack app for archbot — create it at api.slack.com/apps → "Create New
+# App" → "From a manifest", pick the workspace, paste this file.
+# Socket Mode: the bot connects out to Slack, no public URL is needed.
+# After creating: install to the workspace (Bot token xoxb-…), and under
+# "Basic Information → App-Level Tokens" create one with the
+# connections:write scope (App token xapp-…). Both go into the secrets (environment) as
+# SLACK_BOT_TOKEN and SLACK_APP_TOKEN.
+display_information:
+  name: archbot
+  description: Software factory bot — records channels, answers mentions and DMs.
+features:
+  app_home:
+    home_tab_enabled: false
+    messages_tab_enabled: true
+    messages_tab_read_only_enabled: false
+  bot_user:
+    display_name: archbot
+    always_online: true
+oauth_config:
+  scopes:
+    bot:
+      - app_mentions:read
+      - channels:history
+      - channels:join
+      - channels:read
+      - chat:write
+      - files:read
+      - files:write
+      - groups:history
+      - groups:read
+      - im:history
+      - im:read
+      - im:write
+      - mpim:history
+      - mpim:read
+      - users:read
+settings:
+  event_subscriptions:
+    bot_events:
+      - app_mention
+      - channel_created
+      - message.channels
+      - message.groups
+      - message.im
+      - message.mpim
+  interactivity:
+    is_enabled: false
+  org_deploy_enabled: false
+  socket_mode_enabled: true
+  token_rotation_enabled: false

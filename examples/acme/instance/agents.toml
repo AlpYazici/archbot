@@ -1,0 +1,18 @@
+# The installation's own roles: model (haiku / sonnet / opus or a full id;
+# on the openai agent runtime a model name of that provider),
+# effort and how the knowledge folder reaches it: knowledge = "index"
+# (INDEX.md in the system prompt), "pointer" (one line; the default) or "off".
+
+# Answers under the digest / suggestion threads and writes the nightly
+# channel notes.
+[agents.slack]
+model = "haiku"
+
+# The Assistant: the factory's read-only shared intelligence (dashboard, CLI,
+# Slack) over the knowledge folder, the factory folder (jobs, conversations,
+# Slack) and the repository clones. It only proposes actions; a human
+# confirms them.
+[agents.assistant]
+model = "sonnet"
+knowledge = "index"
+effort = "medium"

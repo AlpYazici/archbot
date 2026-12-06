@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.venv/
+venv/
+
+# Local state
+*.db
+*.sqlite3
+data/
+workspaces/
+*.log
+
+# Secrets — never commit plaintext. Provide secrets as environment variables (e.g. sops exec-env).
+.env
+*.env
+!*.example.env
+
+# Local-only agent context (ops notes, never committed)
+CLAUDE.local.md
+
+# Claude Code local state (agent worktrees etc.)
+.claude/
+
+# OS
+.DS_Store
+
+# Private organization profiles never live in this repository
+profiles/
